@@ -30,3 +30,39 @@ func (p *PostgresStorage) GetUser(username string) (model.User, error) {
 	).Scan(&user.ID, &user.Username, &user.Password)
 	return user, err
 }
+
+func (p *PostgresStorage) CreateBookmark(userID int, url, title string) error {
+	_, err := p.db.Exec(
+		"INSERT INTO bookmarks (user_id, url, title) VALUES($1, $2, $3)",
+		userID,
+		url,
+		title,
+	)
+	return err
+}
+
+func (p *PostgresStorage) GetBookmarks(userID int) ([]model.Bookmark, error) {
+	var bookmarks []model.Bookmark
+
+	rows, err := p.db.Query(
+		"SELECT id, user_id, url, title FROM bookmarks WHERE user_id = $1",
+		userID,
+	)
+	if err != nil {
+		return bookmarks, err
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var bookmark model.Bookmark
+		err := rows.Scan(&bookmark.ID, &bookmark.UserID, &bookmark.URL, &bookmark.Title)
+		if err != nil {
+			return bookmarks, err
+		}
+		bookmarks = append(bookmarks, bookmark)
+	}
+	if rows.Err() != nil {
+		return []model.Bookmark{}, rows.Err()
+	}
+	return bookmarks, nil
+}
